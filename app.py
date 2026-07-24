@@ -166,7 +166,12 @@ def load_artifacts():
 
 def preprocess_input(record: dict, scaler, scale_columns: list, feature_columns: list) -> pd.DataFrame:
     df = pd.DataFrame([record])
-    df["Order_Date"] = pd.to_datetime(df["Order_Date"], format="%d-%m-%y", errors="coerce")
+
+    df["Order_Date"] = pd.to_datetime(
+        df["Order_Date"],
+        format="%d-%m-%y",
+        errors="coerce"
+    )
 
     df.loc[(df["Customer_Age"] < 18) | (df["Customer_Age"] > 80), "Customer_Age"] = df["Customer_Age"].median()
     df.loc[df["Qty"] <= 0, "Qty"] = 1
@@ -177,21 +182,31 @@ def preprocess_input(record: dict, scaler, scale_columns: list, feature_columns:
     df["Year"] = df["Order_Date"].dt.year
     df["Day_of_Week"] = df["Order_Date"].dt.dayofweek
     df["Weekend"] = df["Day_of_Week"].isin([5, 6]).astype(int)
+
     df["Profit_Margin"] = (df["Profit"] / df["Sales"]) * 100
     df["Revenue_per_Item"] = df["Sales"] / df["Qty"]
 
-    df["Gender"] = df["Gender"].map({"Female": 0, "Male": 1})  # matches LabelEncoder order used in training
-    df = pd.get_dummies(df, columns=["City", "Category"], drop_first=True)
+    df["Gender"] = df["Gender"].map({"Female": 0, "Male": 1})
 
-    df[scale_columns] = scaler.transform(df[scale_columns])
+    df = pd.get_dummies(
+        df,
+        columns=["City", "Category"],
+        drop_first=True
+    )
 
+    # Create any missing columns BEFORE scaling
     for col in feature_columns:
         if col not in df.columns:
             df[col] = 0
 
+    for col in scale_columns:
+        if col not in df.columns:
+            df[col] = 0
+
+    # Scale only existing columns
+    df[scale_columns] = scaler.transform(df[scale_columns])
+
     return df[feature_columns]
-
-
 # ---------------------------------------------------------------------------
 # App
 # ---------------------------------------------------------------------------
